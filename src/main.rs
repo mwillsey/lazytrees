@@ -12,6 +12,8 @@ impl Display for Interval {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         if self.is_empty() {
             write!(f, "[   ]")
+        } else if self.min == self.max {
+            write!(f, "{}", self.min)
         } else {
             write!(f, "[{}-{}]", self.min, self.max)
         }
@@ -55,11 +57,29 @@ pub struct TreeInner {
     node: Node,
 }
 
+impl TreeInner {
+    fn fmt_concat(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match &self.node {
+            Node::Concat(l, r) => {
+                l.fmt_concat(f)?;
+                write!(f, ", ")?;
+                r.fmt_concat(f)
+            }
+            _ => self.fmt(f),
+        }
+    }
+}
+
 impl Display for TreeInner {
+    // try to flatten concatenations into a single list for the sake of readability
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match &self.node {
             Node::Intersect(l, r) => write!(f, "{}: int({}, {})", self.bound, l, r),
-            Node::Concat(l, r) => write!(f, "cat({}, {})", l, r),
+            Node::Concat(..) => {
+                write!(f, "{}: cat(", self.bound)?;
+                self.fmt_concat(f)?;
+                write!(f, ")")
+            }
             Node::Yes => write!(f, "{}", self.bound),
         }
     }
@@ -72,16 +92,6 @@ enum Node {
     Intersect(Tree, Tree),
     Concat(Tree, Tree),
     Yes,
-}
-
-impl Display for Node {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Node::Intersect(l, r) => write!(f, "int({}, {})", l, r),
-            Node::Concat(l, r) => write!(f, "{}, {}", l, r),
-            Node::Yes => write!(f, "Yes"),
-        }
-    }
 }
 
 #[derive(Default)]
