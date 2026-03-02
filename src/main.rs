@@ -159,7 +159,11 @@ impl Context {
     fn restrict(&self, tree: &Tree, bound: Interval) -> Tree {
         match &tree.node {
             Node::Yes => self.yes(tree.bound.intersect(&bound)),
-            Node::Concat(l, r) => self.concat(l.clone(), r.clone()),
+            Node::Concat(l, r) => {
+                let l = self.restrict(l, bound.clone());
+                let r = self.intersect(self.yes(bound), r.clone());
+                self.concat(l, r)
+            }
             Node::Intersect(l, r) => {
                 let l = self.restrict(l, bound);
                 let bound = l.bound;
@@ -181,17 +185,14 @@ impl Context {
 
     fn drain(&self, t: Tree) -> Vec<i32> {
         let mut result = Vec::new();
-        let mut ival = t.bound.clone();
         let mut todo = vec![t];
         while let Some(t) = todo.pop() {
             println!("t = {}", t);
-            let t = self.restrict(&t, ival);
+            let t = self.restrict(&t, t.bound.clone());
             match &t.node {
                 Node::Yes => {
                     println!("yes {}", t.bound);
                     result.extend(t.bound.min..=t.bound.max);
-                    // move past these yielded things
-                    ival.min = ival.min.max(t.bound.max + 1);
                 }
                 Node::Concat(l, r) => {
                     todo.push(r.clone());
@@ -225,7 +226,7 @@ mod tests {
     #[test]
     fn test() {
         println!("intersect");
-        test_intersect(&[1, 3, 5], &[2, 3, 6], &[2, 3]);
+        test_intersect(&[1, 3, 5], &[2, 3, 6], &[3]);
         println!("subset");
         test_intersect(&[1, 2, 3, 4, 5], &[3, 5], &[3, 5]);
         println!("equal");
